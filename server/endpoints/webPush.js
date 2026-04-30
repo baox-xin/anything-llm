@@ -9,19 +9,34 @@ function webPushEndpoints(app) {
     "/web-push/subscribe",
     [validatedRequest],
     async (request, response) => {
-      const subscription = reqBody(request);
-      await pushNotificationService.registerSubscription(
-        response.locals.user,
-        subscription
-      );
-      response.status(201).json({});
+      try {
+        const subscription = reqBody(request);
+        await pushNotificationService.registerSubscription(
+          response.locals.user,
+          subscription
+        );
+        response.status(201).json({});
+      } catch (error) {
+        response.status(503).json({ error: error.message });
+      }
     }
   );
 
-  app.get("/web-push/pubkey", [validatedRequest], (_request, response) => {
-    const publicKey = pushNotificationService.publicVapidKey;
-    response.status(200).json({ publicKey });
-  });
+  app.get(
+    "/web-push/pubkey",
+    [validatedRequest],
+    async (_request, response) => {
+      const publicKey =
+        await pushNotificationService.getOrCreatePublicVapidKey();
+      if (!publicKey) {
+        response
+          .status(503)
+          .json({ publicKey: null, error: "Web push is unavailable." });
+        return;
+      }
+      response.status(200).json({ publicKey });
+    }
+  );
 }
 
 module.exports = { webPushEndpoints };

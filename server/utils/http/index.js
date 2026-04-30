@@ -1,10 +1,36 @@
 process.env.NODE_ENV === "development"
   ? require("dotenv").config({ path: `.env.${process.env.NODE_ENV}` })
   : require("dotenv").config();
-const JWT = require("jsonwebtoken");
+const { createRequire } = require("node:module");
 const { User } = require("../../models/user");
 const { jsonrepair } = require("jsonrepair");
 const extract = require("extract-json-from-string");
+
+const nativeRequire = createRequire(__filename);
+const textEncoder = new TextEncoder();
+let joseModulePromise = null;
+
+function getJose() {
+  if (!joseModulePromise) {
+    joseModulePromise = (async () => {
+      try {
+        return nativeRequire("jose");
+      } catch {
+        return await import("jose");
+      }
+    })();
+  }
+
+  return joseModulePromise;
+}
+
+function getJwtSecret() {
+  if (!process.env.JWT_SECRET) {
+    throw new Error("Cannot create JWT as JWT_SECRET is unset.");
+  }
+
+  return textEncoder.encode(process.env.JWT_SECRET);
+}
 
 function reqBody(request) {
   return typeof request.body === "string"
@@ -20,12 +46,15 @@ function queryParams(request) {
  * Creates a JWT with the given info and expiry
  * @param {object} info - The info to include in the JWT
  * @param {string} expiry - The expiry time for the JWT (default: 30 days)
- * @returns {string} The JWT
+ * @returns {Promise<string>} The JWT
  */
-function makeJWT(info = {}, expiry = "30d") {
-  if (!process.env.JWT_SECRET)
-    throw new Error("Cannot create JWT as JWT_SECRET is unset.");
-  return JWT.sign(info, process.env.JWT_SECRET, { expiresIn: expiry });
+async function makeJWT(info = {}, expiry = "30d") {
+  const { SignJWT } = await getJose();
+  return await new SignJWT(info)
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuedAt()
+    .setExpirationTime(expiry)
+    .sign(getJwtSecret());
 }
 
 /**
@@ -48,7 +77,7 @@ async function userFromSession(request, response = null) {
     return null;
   }
 
-  const valid = decodeJWT(token);
+  const valid = await decodeJWT(token);
   if (!valid || !valid.id) {
     return null;
   }
@@ -57,9 +86,13 @@ async function userFromSession(request, response = null) {
   return user;
 }
 
-function decodeJWT(jwtToken) {
+async function decodeJWT(jwtToken) {
   try {
-    return JWT.verify(jwtToken, process.env.JWT_SECRET);
+    const { jwtVerify } = await getJose();
+    const { payload } = await jwtVerify(jwtToken, getJwtSecret(), {
+      algorithms: ["HS256"],
+    });
+    return payload;
   } catch {}
   return { p: null, id: null, username: null };
 }

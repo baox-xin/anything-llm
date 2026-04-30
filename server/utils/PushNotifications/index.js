@@ -1,9 +1,11 @@
-const webpush = require("web-push");
 const fs = require("fs");
 const path = require("path");
 const { User } = require("../../models/user");
 const { SystemSettings } = require("../../models/systemSettings");
 const { safeJsonParse } = require("../http");
+
+let webPushModule = null;
+let webPushLoadError = null;
 
 /**
  * For more options, see:
@@ -21,6 +23,7 @@ const { safeJsonParse } = require("../http");
 
 class PushNotifications {
   static mailTo = "anythingllm@localhost";
+  static webPushLoadErrorLogged = false;
   /**
    * @type {PushNotifications}
    */
@@ -50,8 +53,30 @@ class PushNotifications {
     console.log(`\x1b[36m[PushNotifications]\x1b[0m ${text}`, ...args);
   }
 
+  #loadWebPush() {
+    if (webPushModule) return webPushModule;
+    if (webPushLoadError) return null;
+
+    try {
+      webPushModule = require("web-push");
+      return webPushModule;
+    } catch (error) {
+      webPushLoadError = error;
+      if (!PushNotifications.webPushLoadErrorLogged) {
+        PushNotifications.webPushLoadErrorLogged = true;
+        console.error(
+          "[PushNotifications] Failed to load web-push. Push notifications will remain disabled.",
+          error.message
+        );
+      }
+      return null;
+    }
+  }
+
   get pushService() {
     try {
+      const webpush = this.#loadWebPush();
+      if (!webpush) return null;
       const vapidKeys = this.existingVapidKeys;
       if (!vapidKeys.publicKey || !vapidKeys.privateKey)
         throw new Error(
@@ -101,6 +126,40 @@ class PushNotifications {
     return this.existingVapidKeys.publicKey;
   }
 
+  async getOrCreatePublicVapidKey() {
+    const vapidKeys = await this.ensureVapidKeys({ generate: true });
+    return vapidKeys.publicKey;
+  }
+
+  async ensureVapidKeys({ generate = false } = {}) {
+    const existingVapidKeys = this.existingVapidKeys;
+    if (existingVapidKeys.publicKey && existingVapidKeys.privateKey) {
+      return existingVapidKeys;
+    }
+
+    if (!generate) return existingVapidKeys;
+
+    const webpush = this.#loadWebPush();
+    if (!webpush) {
+      return { publicKey: null, privateKey: null };
+    }
+
+    this.#log("Generating new VAPID keys...");
+    const vapidKeys = webpush.generateVAPIDKeys();
+    this.#vapidKeys.publicKey = vapidKeys.publicKey;
+    this.#vapidKeys.privateKey = vapidKeys.privateKey;
+    this.#log(`New VAPID keys generated!`);
+
+    if (!fs.existsSync(this.storagePath))
+      fs.mkdirSync(this.storagePath, { recursive: true });
+    fs.writeFileSync(
+      path.resolve(this.storagePath, `vapid-keys.json`),
+      JSON.stringify(vapidKeys, null, 2)
+    );
+
+    return this.#vapidKeys;
+  }
+
   /**
    * Load the subscriptions for the push notification service.
    * In single user mode, the subscription is stored in the primary-subscription.json file.
@@ -144,6 +203,10 @@ class PushNotifications {
    * @returns {Promise<PushNotifications>}
    */
   async registerSubscription(user = null, subscription) {
+    const vapidKeys = await this.ensureVapidKeys({ generate: true });
+    if (!vapidKeys.publicKey || !vapidKeys.privateKey)
+      throw new Error("Web push is unavailable on this runtime.");
+
     let userId = user?.id || "primary";
     this.#subscriptions.set(userId, subscription);
 
@@ -179,8 +242,13 @@ class PushNotifications {
       return this.#log(
         `.sendNotification() - Subscription for user ${to} not found`
       );
+    const pushService = this.pushService;
+    if (!pushService)
+      return this.#log(
+        ".sendNotification() - Push service unavailable on this runtime"
+      );
     this.#log(`.sendNotification() - Sending notification to user ${to}`);
-    this.pushService.sendNotification(
+    pushService.sendNotification(
       this.#subscriptions.get(to),
       JSON.stringify(payload)
     );
@@ -194,20 +262,15 @@ class PushNotifications {
    */
   static async setupPushNotificationService() {
     const instance = PushNotifications.instance;
-    const existingVapidKeys = instance.existingVapidKeys;
+    const existingVapidKeys = await instance.ensureVapidKeys({
+      generate: false,
+    });
 
     if (!existingVapidKeys.publicKey || !existingVapidKeys.privateKey) {
-      instance.#log("Generating new VAPID keys...");
-      const vapidKeys = webpush.generateVAPIDKeys();
-      instance.#vapidKeys.publicKey = vapidKeys.publicKey;
-      instance.#vapidKeys.privateKey = vapidKeys.privateKey;
-      instance.#log(`New VAPID keys generated!`);
-      if (!fs.existsSync(instance.storagePath))
-        fs.mkdirSync(instance.storagePath, { recursive: true });
-      fs.writeFileSync(
-        path.resolve(instance.storagePath, `vapid-keys.json`),
-        JSON.stringify(vapidKeys, null, 2)
+      instance.#log(
+        "Push notifications are not configured. Skipping push service boot."
       );
+      return;
     }
 
     await instance.loadSubscriptions();

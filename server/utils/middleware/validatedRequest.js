@@ -39,7 +39,7 @@ async function validatedRequest(request, response, next) {
   }
 
   const bcrypt = require("bcryptjs");
-  const { p } = decodeJWT(token);
+  const { p } = await decodeJWT(token);
 
   if (p === null || !/\w{32}:\w{32}/.test(p)) {
     response.status(401).json({
@@ -79,7 +79,7 @@ async function validateMultiUserRequest(request, response, next) {
     return;
   }
 
-  const valid = decodeJWT(token);
+  const valid = await decodeJWT(token);
   if (!valid || !valid.id) {
     response.status(401).json({
       error: "Invalid auth token.",

@@ -270,7 +270,7 @@ function systemEndpoints(app) {
 
         // Generate a session token for the user then check if they have seen the recovery codes
         // and if not, generate recovery codes and return them to the frontend.
-        const sessionToken = makeJWT(
+        const sessionToken = await makeJWT(
           { id: existingUser.id, username: existingUser.username },
           process.env.JWT_EXPIRY
         );
@@ -320,7 +320,7 @@ function systemEndpoints(app) {
         });
         response.status(200).json({
           valid: true,
-          token: makeJWT(
+          token: await makeJWT(
             { p: new EncryptionManager().encrypt(password) },
             process.env.JWT_EXPIRY
           ),

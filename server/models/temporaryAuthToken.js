@@ -84,7 +84,7 @@ const TemporaryAuthToken = {
       if (token.user.suspended) throw new Error("User account suspended.");
 
       // Create a new session token for the user valid for 30 days
-      const sessionToken = makeJWT(
+      const sessionToken = await makeJWT(
         { id: token.user.id, username: token.user.username },
         process.env.JWT_EXPIRY
       );
