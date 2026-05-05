@@ -25,15 +25,28 @@ function ShowWorkspaceChat() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let isCancelled = false;
+
     async function getWorkspace() {
-      if (!slug) return;
+      setLoading(true);
+      setWorkspace(null);
+      if (!slug) {
+        if (!isCancelled) setLoading(false);
+        return;
+      }
+
       const _workspace = await Workspace.bySlug(slug);
-      if (!_workspace) return setLoading(false);
+      if (isCancelled) return;
+      if (!_workspace) {
+        setLoading(false);
+        return;
+      }
 
       const [suggestedMessages, { showAgentCommand }] = await Promise.all([
         Workspace.getSuggestedMessages(slug),
         Workspace.agentCommandAvailable(slug),
       ]);
+      if (isCancelled) return;
       setWorkspace({
         ..._workspace,
         suggestedMessages,
@@ -49,7 +62,10 @@ function ShowWorkspaceChat() {
       );
     }
     getWorkspace();
-  }, []);
+    return () => {
+      isCancelled = true;
+    };
+  }, [slug]);
 
   return (
     <>

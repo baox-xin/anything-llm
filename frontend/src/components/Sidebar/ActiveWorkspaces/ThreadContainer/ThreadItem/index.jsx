@@ -10,7 +10,7 @@ import {
   X,
 } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 
 const THREAD_CALLOUT_DETAIL_WIDTH = 26;
 export default function ThreadItem({
@@ -25,6 +25,7 @@ export default function ThreadItem({
   ctrlPressed = false,
 }) {
   const { slug: urlSlug, threadSlug = null } = useParams();
+  const { pathname } = useLocation();
   const workspaceSlug = workspace?.slug ?? urlSlug;
   const optionsContainer = useRef(null);
   const [showOptions, setShowOptions] = useState(false);
@@ -96,11 +97,14 @@ export default function ThreadItem({
             )}
           </div>
         ) : (
-          <a
+          <Link
             ref={ref}
-            href={
-              window.location.pathname === linkTo || ctrlPressed ? "#" : linkTo
-            }
+            to={linkTo}
+            onClick={(event) => {
+              if (ctrlPressed || pathname === linkTo) {
+                event.preventDefault();
+              }
+            }}
             data-tooltip-id="workspace-thread-name"
             data-tooltip-content={thread.name}
             className="w-full pl-2 py-1 overflow-hidden"
@@ -115,7 +119,7 @@ export default function ThreadItem({
             >
               {thread.name}
             </p>
-          </a>
+          </Link>
         )}
         {!!thread.slug && !thread.deleted && !thread.virtual && (
           <div ref={optionsContainer} className="flex items-center">
@@ -174,6 +178,7 @@ function OptionsMenu({
   currentThreadSlug,
 }) {
   const menuRef = useRef(null);
+  const navigate = useNavigate();
 
   // Ref menu options
   const outsideClick = (e) => {
@@ -230,6 +235,11 @@ function OptionsMenu({
     }
 
     thread.name = name;
+    window.dispatchEvent(
+      new CustomEvent("renameThread", {
+        detail: { threadSlug: thread.slug, newName: name },
+      })
+    );
     close();
   };
 
@@ -250,7 +260,7 @@ function OptionsMenu({
       onRemove(thread.id);
       // Redirect if deleting the active thread
       if (currentThreadSlug === thread.slug) {
-        window.location.href = paths.workspace.chat(workspace.slug);
+        navigate(paths.workspace.chat(workspace.slug));
       }
       return;
     }

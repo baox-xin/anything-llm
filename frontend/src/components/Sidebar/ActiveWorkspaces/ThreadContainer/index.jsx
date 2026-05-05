@@ -1,20 +1,29 @@
 import Workspace from "@/models/workspace";
 import paths from "@/utils/paths";
-import showToast from "@/utils/toast";
-import { Plus, CircleNotch, Trash } from "@phosphor-icons/react";
-import { useEffect, useState } from "react";
+import { Trash } from "@phosphor-icons/react";
+import { useCallback, useEffect, useState } from "react";
 import ThreadItem from "./ThreadItem";
-import { useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 export const THREAD_RENAME_EVENT = "renameThread";
 
 export default function ThreadContainer({
   workspace,
+  isWorkspaceActive = false,
   isVirtualThread = false,
+  createdThread = null,
 }) {
-  const { threadSlug = null } = useParams();
+  const { slug: activeWorkspaceSlug, threadSlug = null } = useParams();
+  const navigate = useNavigate();
   const [threads, setThreads] = useState([]);
   const [loading, setLoading] = useState(true);
   const [ctrlPressed, setCtrlPressed] = useState(false);
+  const fetchThreads = useCallback(async () => {
+    if (!workspace.slug) return [];
+    const { threads } = await Workspace.threads.all(workspace.slug);
+    setLoading(false);
+    setThreads(threads);
+    return threads;
+  }, [workspace.slug]);
 
   useEffect(() => {
     const chatHandler = (event) => {
@@ -37,14 +46,34 @@ export default function ThreadContainer({
   }, []);
 
   useEffect(() => {
-    async function fetchThreads() {
-      if (!workspace.slug) return;
-      const { threads } = await Workspace.threads.all(workspace.slug);
-      setLoading(false);
-      setThreads(threads);
-    }
+    setLoading(true);
     fetchThreads();
-  }, [workspace.slug]);
+  }, [fetchThreads]);
+
+  useEffect(() => {
+    if (!createdThread?.slug) return;
+
+    setThreads((prevThreads) => {
+      if (prevThreads.some((thread) => thread.slug === createdThread.slug)) {
+        return prevThreads;
+      }
+      return [...prevThreads, { ...createdThread, deleted: false }];
+    });
+  }, [createdThread]);
+
+  useEffect(() => {
+    if (!isWorkspaceActive || activeWorkspaceSlug !== workspace.slug) return;
+    if (!threadSlug) return;
+    if (threads.some((thread) => thread.slug === threadSlug)) return;
+    fetchThreads();
+  }, [
+    activeWorkspaceSlug,
+    fetchThreads,
+    isWorkspaceActive,
+    threadSlug,
+    threads,
+    workspace.slug,
+  ]);
 
   // Enable toggling of bulk-deletion by holding meta-key (ctrl on win and cmd/fn on others)
   useEffect(() => {
@@ -93,7 +122,7 @@ export default function ThreadContainer({
 
     // Only redirect if current thread is being deleted
     if (slugs.includes(threadSlug)) {
-      window.location.href = paths.workspace.chat(workspace.slug);
+      navigate(paths.workspace.chat(workspace.slug));
     }
   };
 
@@ -113,6 +142,7 @@ export default function ThreadContainer({
   }
 
   function getActiveThreadIdx() {
+    if (!isWorkspaceActive && !isVirtualThread) return -1;
     if (isVirtualThread) return threads.length + 1;
     const idx = threads.findIndex((t) => t?.slug === threadSlug);
     return idx >= 0 ? idx + 1 : 0;
@@ -167,59 +197,7 @@ export default function ThreadContainer({
         threads={threads}
         onDelete={handleDeleteAll}
       />
-      <NewThreadButton workspace={workspace} />
     </div>
-  );
-}
-
-function NewThreadButton({ workspace }) {
-  const [loading, setLoading] = useState(false);
-  const onClick = async () => {
-    setLoading(true);
-    const { thread, error } = await Workspace.threads.new(workspace.slug);
-    if (!!error) {
-      showToast(`Could not create thread - ${error}`, "error", { clear: true });
-      setLoading(false);
-      return;
-    }
-    window.location.replace(
-      paths.workspace.thread(workspace.slug, thread.slug)
-    );
-  };
-
-  return (
-    <button
-      onClick={onClick}
-      className="w-full relative flex h-[40px] items-center border-none hover:bg-[var(--theme-sidebar-thread-selected)] light:hover:bg-slate-300 hover:light:bg-theme-sidebar-subitem-hover rounded-lg"
-    >
-      <div className="flex w-full gap-x-2 items-center pl-4">
-        <div className="bg-zinc-800 light:bg-slate-50 p-2 rounded-lg h-[24px] w-[24px] flex items-center justify-center">
-          {loading ? (
-            <CircleNotch
-              weight="bold"
-              size={14}
-              className="shrink-0 animate-spin text-white light:text-theme-text-primary"
-            />
-          ) : (
-            <Plus
-              weight="bold"
-              size={14}
-              className="shrink-0 text-white light:text-theme-text-primary"
-            />
-          )}
-        </div>
-
-        {loading ? (
-          <p className="text-left text-white light:text-theme-text-primary text-sm">
-            Starting Thread...
-          </p>
-        ) : (
-          <p className="text-left text-white light:text-theme-text-primary text-sm font-semibold">
-            New Thread
-          </p>
-        )}
-      </div>
-    </button>
   );
 }
 

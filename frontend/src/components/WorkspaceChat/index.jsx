@@ -4,7 +4,7 @@ import LoadingChat from "./LoadingChat";
 import ChatContainer from "./ChatContainer";
 import paths from "@/utils/paths";
 import ModalWrapper from "../ModalWrapper";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { DnDFileUploaderProvider } from "./ChatContainer/DnDWrapper";
 import { WarningCircle } from "@phosphor-icons/react";
 import {
@@ -20,10 +20,14 @@ export default function WorkspaceChat({ loading, workspace }) {
   const [loadingHistory, setLoadingHistory] = useState(true);
 
   useEffect(() => {
+    let isCancelled = false;
+
     async function getHistory() {
+      setLoadingHistory(true);
+      setHistory([]);
       if (loading) return;
       if (!workspace?.slug) {
-        setLoadingHistory(false);
+        if (!isCancelled) setLoadingHistory(false);
         return false;
       }
 
@@ -31,11 +35,15 @@ export default function WorkspaceChat({ loading, workspace }) {
         ? await Workspace.threads.chatHistory(workspace.slug, threadSlug)
         : await Workspace.chatHistory(workspace.slug);
 
+      if (isCancelled) return;
       setHistory(chatHistory);
       setLoadingHistory(false);
     }
     getHistory();
-  }, [workspace, loading]);
+    return () => {
+      isCancelled = true;
+    };
+  }, [loading, threadSlug, workspace?.slug]);
 
   const hasPendingMessage = !!sessionStorage.getItem(PENDING_HOME_MESSAGE);
   if (loadingHistory) {
@@ -70,12 +78,12 @@ export default function WorkspaceChat({ loading, workspace }) {
                 </p>
               </div>
               <div className="flex w-full justify-end items-center p-6 space-x-2 border-t border-theme-modal-border rounded-b">
-                <a
-                  href={paths.home()}
+                <Link
+                  to={paths.home()}
                   className="transition-all duration-300 bg-white text-black hover:opacity-60 px-4 py-2 rounded-lg text-sm"
                 >
                   Return to homepage
-                </a>
+                </Link>
               </div>
             </div>
           </ModalWrapper>
@@ -85,11 +93,19 @@ export default function WorkspaceChat({ loading, workspace }) {
     );
   }
 
+  if (!workspace) {
+    return <LoadingChat />;
+  }
+
   setEventDelegatorForCodeSnippets();
   return (
     <TTSProvider>
       <DnDFileUploaderProvider workspace={workspace} threadSlug={threadSlug}>
-        <ChatContainer workspace={workspace} knownHistory={history} />
+        <ChatContainer
+          key={`${workspace.slug}:${threadSlug ?? "default"}`}
+          workspace={workspace}
+          knownHistory={history}
+        />
       </DnDFileUploaderProvider>
     </TTSProvider>
   );
