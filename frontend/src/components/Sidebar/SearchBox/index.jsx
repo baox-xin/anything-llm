@@ -52,8 +52,8 @@ export default function SearchBox({ user, showNewWsModal }) {
   }, []);
 
   return (
-    <div className="flex gap-x-[5px] w-full items-center h-[32px]">
-      <div className="relative h-full w-full flex">
+    <div className="relative flex w-full items-center gap-x-2">
+      <div className="relative flex h-[40px] w-full">
         <input
           ref={searchRef}
           type="search"
@@ -61,13 +61,12 @@ export default function SearchBox({ user, showNewWsModal }) {
           onChange={handleSearch}
           onReset={handleReset}
           onFocus={(e) => e.target.select()}
-          className="border-none w-full h-full rounded-lg bg-theme-sidebar-item-default pl-9 focus:pl-4 pr-1 placeholder:text-white/50 light:placeholder:text-slate-500 placeholder:font-semibold outline-none text-theme-text-primary search-input peer text-sm"
+          className="search-input h-full w-full rounded-[12px] border border-theme-sidebar-border bg-theme-sidebar-item-default pl-9 pr-3 text-sm text-theme-text-primary placeholder:font-medium placeholder:text-theme-text-secondary outline-none transition-colors duration-200 focus:border-theme-text-secondary focus:bg-theme-sidebar-item-selected"
         />
         <MagnifyingGlass
-          size={14}
-          className="absolute left-3 top-1/2 transform -translate-y-1/2 text-theme-settings-input-placeholder peer-focus:invisible"
+          size={16}
+          className="absolute left-3 top-1/2 -translate-y-1/2 text-theme-text-secondary"
           weight="bold"
-          hidden={!!searchTerm}
         />
       </div>
       <ShortWidthNewWorkspaceButton
@@ -85,7 +84,7 @@ export default function SearchBox({ user, showNewWsModal }) {
 
 function SearchResultWrapper({ children }) {
   return (
-    <div className="absolute right-0 top-[6.2%] w-full flex flex-col gap-y-[24px] h-auto bg-theme-modal-border light:bg-theme-bg-primary light:border-2 light:border-theme-modal-border rounded-lg p-[16px] z-10 max-h-[calc(100%-24px)] overflow-y-scroll no-scroll">
+    <div className="absolute left-0 right-0 top-[calc(100%+8px)] z-20 flex max-h-[360px] flex-col gap-y-4 overflow-y-scroll rounded-[16px] border border-theme-sidebar-border bg-theme-bg-container p-3 shadow-[0_16px_36px_rgba(0,0,0,0.18)] no-scroll">
       {children}
     </div>
   );
@@ -151,7 +150,7 @@ function SearchResultCategory({ items, name }) {
   if (!items?.length) return null;
   return (
     <div className="flex flex-col gap-y-[8px]">
-      <p className="text-theme-text-secondary text-xs uppercase font-semibold px-[4px]">
+      <p className="px-[4px] text-xs font-semibold uppercase text-theme-text-secondary">
         {name}
       </p>
       <div className="flex flex-col gap-y-[6px]">
@@ -174,12 +173,12 @@ function SearchResultItem({ to, name, hint }) {
       to={to}
       reloadDocument={true}
       onClick={() => window.dispatchEvent(new Event(SEARCH_RESULT_SELECTED))}
-      className="hover:bg-[#FFF]/10 light:hover:bg-[#000]/10 transition-all duration-300 rounded-sm px-[8px] py-[2px]"
+      className="rounded-[10px] px-3 py-2 transition-colors duration-200 hover:bg-theme-sidebar-subitem-hover"
     >
-      <p className="text-theme-text-primary text-sm truncate w-[80%]">
+      <p className="w-[80%] truncate text-sm text-theme-text-primary">
         {name}
         {hint && (
-          <span className="text-theme-text-secondary text-xs ml-[4px]">
+          <span className="ml-[4px] text-xs text-theme-text-secondary">
             | {hint}
           </span>
         )}
@@ -198,13 +197,9 @@ function ShortWidthNewWorkspaceButton({ user, showNewWsModal }) {
         data-tooltip-id="new-workspace-tooltip"
         data-tooltip-content={t("new-workspace.title")}
         onClick={showNewWsModal}
-        className="border-none flex items-center justify-center bg-white  rounded-lg p-[8px] hover:bg-white/80 light:hover:bg-slate-300 transition-all duration-300"
+        className="flex h-[40px] w-[40px] items-center justify-center rounded-[12px] border border-theme-sidebar-border bg-theme-sidebar-item-default transition-colors duration-200 hover:bg-theme-sidebar-item-hover"
       >
-        <Plus
-          size={16}
-          weight="bold"
-          className="text-black light:text-slate-500"
-        />
+        <Plus size={16} weight="bold" className="text-theme-text-primary" />
       </button>
       <Tooltip
         id="new-workspace-tooltip"

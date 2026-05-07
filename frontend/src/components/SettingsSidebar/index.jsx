@@ -82,9 +82,9 @@ export default function SettingsSidebar() {
           />
           <div
             ref={sidebarRef}
-            className="h-[100vh] fixed top-0 left-0 rounded-r-[26px] bg-theme-bg-sidebar w-[80%] p-[18px]"
+            className="fixed top-0 left-0 flex h-[100vh] w-[84%] max-w-[320px] flex-col overflow-hidden rounded-r-[28px] border-r border-theme-sidebar-border bg-theme-bg-sidebar px-4 pb-4 pt-5"
           >
-            <div className="w-full h-full flex flex-col overflow-x-hidden items-between">
+            <div className="flex h-full w-full flex-col overflow-x-hidden">
               {/* Header Information */}
               <div className="flex w-full items-center justify-between gap-x-4">
                 <div className="flex shrink-1 w-fit items-center justify-start">
@@ -106,11 +106,11 @@ export default function SettingsSidebar() {
               </div>
 
               {/* Primary Body */}
-              <div className="h-full flex flex-col w-full justify-between pt-4 overflow-y-scroll no-scroll">
-                <div className="h-auto md:sidebar-items">
-                  <div className="flex flex-col gap-y-4 pb-[60px] overflow-y-scroll no-scroll">
+              <div className="flex min-h-0 flex-1 flex-col pt-4">
+                <div className="flex-1 overflow-y-auto no-scroll">
+                  <div className="flex flex-col gap-y-4 pb-4">
                     <SidebarOptions user={user} t={t} />
-                    <div className="h-[1.5px] bg-[#3D4147] mx-3 mt-[14px]" />
+                    <div className="mx-3 mt-[14px] h-px bg-theme-sidebar-border" />
                     <SupportEmail />
                     <Link
                       hidden={
@@ -125,7 +125,7 @@ export default function SettingsSidebar() {
                   </div>
                 </div>
               </div>
-              <div className="absolute bottom-2 left-0 right-0 pt-2 bg-theme-bg-sidebar bg-opacity-80 backdrop-filter backdrop-blur-md">
+              <div className="border-t border-theme-sidebar-border px-1 pb-2 pt-3">
                 <Footer />
               </div>
             </div>
@@ -151,7 +151,7 @@ export default function SettingsSidebar() {
         </Link>
         <div
           ref={sidebarRef}
-          className="transition-all duration-500 relative m-[16px] rounded-[16px] bg-theme-bg-sidebar border-[2px] border-theme-sidebar-border light:border-none min-w-[250px] p-[10px] h-[calc(100%-76px)]"
+          className="transition-all duration-500 relative m-[16px] h-[calc(100%-76px)] min-w-[250px] rounded-[16px] border border-theme-sidebar-border bg-theme-bg-sidebar p-[10px]"
         >
           <div className="w-full h-full flex flex-col overflow-x-hidden items-between min-w-[235px]">
             <div className="text-theme-text-secondary text-sm font-medium uppercase mt-[4px] mb-0 ml-2">
@@ -161,7 +161,7 @@ export default function SettingsSidebar() {
               <div className="h-auto sidebar-items">
                 <div className="flex flex-col gap-y-2 pb-[60px] overflow-y-scroll no-scroll">
                   <SidebarOptions user={user} t={t} />
-                  <div className="h-[1.5px] bg-[#3D4147] mx-3 mt-[14px]" />
+                  <div className="mx-3 mt-[14px] h-px bg-theme-sidebar-border" />
                   <SupportEmail />
                   <Link
                     hidden={
@@ -176,7 +176,7 @@ export default function SettingsSidebar() {
                 </div>
               </div>
             </div>
-            <div className="absolute bottom-0 left-0 right-0 pt-4 pb-3 rounded-b-[16px] bg-theme-bg-sidebar bg-opacity-80 backdrop-filter backdrop-blur-md z-10">
+            <div className="absolute bottom-0 left-0 right-0 z-10 border-t border-theme-sidebar-border bg-theme-bg-sidebar px-4 pb-3 pt-4">
               <Footer />
             </div>
           </div>

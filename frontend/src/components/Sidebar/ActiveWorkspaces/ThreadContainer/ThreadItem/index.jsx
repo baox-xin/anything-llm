@@ -12,16 +12,12 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 
-const THREAD_CALLOUT_DETAIL_WIDTH = 26;
 export default function ThreadItem({
-  idx,
-  activeIdx,
   isActive,
   workspace,
   thread,
   onRemove,
   toggleMarkForDeletion,
-  hasNext,
   ctrlPressed = false,
 }) {
   const { slug: urlSlug, threadSlug = null } = useParams();
@@ -41,45 +37,18 @@ export default function ThreadItem({
     block: "center",
   });
   return (
-    <div
-      className="w-full relative flex h-[38px] items-center border-none rounded-lg"
-      role="listitem"
-    >
-      {/* Curved line Element and leader if required */}
+    <div className="w-full pl-5" role="listitem">
       <div
-        style={{ width: THREAD_CALLOUT_DETAIL_WIDTH / 2 }}
-        className={`${
+        className={`group relative flex min-h-[32px] w-full items-center justify-between rounded-[10px] border pr-1.5 transition-colors duration-200 ${
           isActive
-            ? "border-l-2 border-b-2 border-white light:border-blue-800 z-[2]"
-            : "border-l border-b border-zinc-500 light:border-slate-400 z-[1]"
-        } h-[50%] absolute top-0 left-3 rounded-bl-lg`}
-      ></div>
-      {/* Downstroke border for next item */}
-      {hasNext && (
-        <div
-          style={{ width: THREAD_CALLOUT_DETAIL_WIDTH / 2 }}
-          className={`${
-            idx <= activeIdx && !isActive
-              ? "border-l-2 border-white light:border-blue-800 z-[2]"
-              : "border-l border-zinc-500 light:border-slate-400 z-[1]"
-          } h-[100%] absolute top-0 left-3`}
-        ></div>
-      )}
-
-      {/* Curved line inline placeholder for spacing - not visible */}
-      <div
-        style={{ width: THREAD_CALLOUT_DETAIL_WIDTH + 8 }}
-        className="h-full"
-      />
-      <div
-        className={`flex w-full items-center justify-between pr-2 group relative ${isActive ? "bg-[var(--theme-sidebar-thread-selected)] light:bg-blue-200" : "hover:bg-theme-sidebar-subitem-hover light:hover:bg-slate-300"} rounded-[4px]`}
+            ? "border-theme-sidebar-border bg-[var(--theme-sidebar-thread-selected)]"
+            : "border-transparent hover:border-theme-sidebar-border hover:bg-theme-sidebar-subitem-hover"
+        }`}
       >
         {thread.deleted ? (
           <div className="w-full flex justify-between">
-            <div className="w-full pl-2 py-1">
-              <p
-                className={`text-left text-sm text-slate-400/50 light:text-slate-500 italic`}
-              >
+            <div className="w-full px-2.5 py-[6px]">
+              <p className="text-left text-sm italic text-theme-text-secondary">
                 deleted thread
               </p>
             </div>
@@ -90,7 +59,7 @@ export default function ThreadItem({
                 onClick={() => toggleMarkForDeletion(thread.id)}
               >
                 <ArrowCounterClockwise
-                  className="text-zinc-300 hover:text-white light:text-theme-text-secondary hover:light:text-theme-text-primary"
+                  className="text-theme-text-secondary hover:text-theme-text-primary"
                   size={18}
                 />
               </button>
@@ -107,14 +76,14 @@ export default function ThreadItem({
             }}
             data-tooltip-id="workspace-thread-name"
             data-tooltip-content={thread.name}
-            className="w-full pl-2 py-1 overflow-hidden"
+            className="w-full overflow-hidden px-1.5 py-[6px]"
             aria-current={isActive ? "page" : ""}
           >
             <p
-              className={`text-left text-sm truncate max-w-[150px] ${
+              className={`max-w-[170px] truncate text-left text-[13px] leading-5 ${
                 isActive
-                  ? "font-semibold text-theme-text-primary light:text-blue-900"
-                  : "text-theme-text-primary font-medium light:text-slate-800"
+                  ? "font-semibold text-theme-text-primary"
+                  : "font-normal text-theme-text-secondary"
               }`}
             >
               {thread.name}
@@ -123,8 +92,6 @@ export default function ThreadItem({
         )}
         {!!thread.slug && !thread.deleted && !thread.virtual && (
           <div ref={optionsContainer} className="flex items-center">
-            {" "}
-            {/* Added flex and items-center */}
             {ctrlPressed ? (
               <button
                 type="button"
@@ -132,13 +99,17 @@ export default function ThreadItem({
                 onClick={() => toggleMarkForDeletion(thread.id)}
               >
                 <X
-                  className="text-zinc-300 light:text-theme-text-secondary hover:text-white hover:light:text-theme-text-primary"
+                  className="text-theme-text-secondary hover:text-theme-text-primary"
                   weight="bold"
                   size={18}
                 />
               </button>
             ) : (
-              <div className="flex items-center w-fit group-hover:visible md:invisible gap-x-1">
+              <div
+                className={`flex w-fit items-center gap-x-1 transition-opacity duration-150 ${
+                  isActive ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+                }`}
+              >
                 <button
                   type="button"
                   className="border-none"
@@ -146,7 +117,7 @@ export default function ThreadItem({
                   aria-label="Thread options"
                 >
                   <DotsThree
-                    className="text-slate-300 light:text-theme-text-secondary hover:text-white hover:light:text-theme-text-primary"
+                    className="text-theme-text-secondary hover:text-theme-text-primary"
                     size={25}
                   />
                 </button>
@@ -269,12 +240,12 @@ function OptionsMenu({
   return (
     <div
       ref={menuRef}
-      className="absolute w-fit z-[20] top-[25px] right-[10px] bg-zinc-900 light:bg-theme-bg-sidebar light:border-[1px] light:border-theme-sidebar-border rounded-lg p-1"
+      className="absolute right-[6px] top-[calc(100%+4px)] z-[20] w-fit rounded-[14px] border border-theme-sidebar-border bg-theme-bg-container p-1 shadow-lg"
     >
       <button
         onClick={renameThread}
         type="button"
-        className="w-full rounded-md flex items-center p-2 gap-x-2 hover:bg-slate-500/20 text-slate-300 light:text-theme-text-primary"
+        className="flex w-full items-center gap-x-2 rounded-[10px] p-2 text-theme-text-primary transition-colors duration-150 hover:bg-theme-sidebar-subitem-hover"
       >
         <PencilSimple size={18} />
         <p className="text-sm">Rename</p>
@@ -282,7 +253,7 @@ function OptionsMenu({
       <button
         onClick={handleDelete}
         type="button"
-        className="w-full rounded-md flex items-center p-2 gap-x-2 hover:bg-red-500/20 text-slate-300 light:text-theme-text-primary hover:text-red-100"
+        className="flex w-full items-center gap-x-2 rounded-[10px] p-2 text-theme-text-primary transition-colors duration-150 hover:bg-red-500/10 hover:text-red-300"
       >
         <Trash size={18} />
         <p className="text-sm">Delete Thread</p>

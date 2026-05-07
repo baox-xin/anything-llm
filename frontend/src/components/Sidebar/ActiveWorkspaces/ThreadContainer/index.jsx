@@ -144,14 +144,17 @@ export default function ThreadContainer({
   function getActiveThreadIdx() {
     if (!isWorkspaceActive && !isVirtualThread) return -1;
     if (isVirtualThread) return threads.length + 1;
+    if (!threadSlug) return 0;
     const idx = threads.findIndex((t) => t?.slug === threadSlug);
-    return idx >= 0 ? idx + 1 : 0;
+    return idx >= 0 ? idx + 1 : -1;
   }
 
   if (loading) {
     return (
-      <div className="flex flex-col bg-pulse w-full h-10 items-center justify-center">
-        <p className="text-xs text-white animate-pulse">loading threads....</p>
+      <div className="flex h-10 w-full flex-col items-center justify-center">
+        <p className="animate-pulse text-xs text-theme-text-secondary">
+          loading threads....
+        </p>
       </div>
     );
   }
@@ -208,19 +211,13 @@ function DeleteAllThreadButton({ ctrlPressed, threads, onDelete }) {
     <button
       type="button"
       onClick={onDelete}
-      className="w-full relative flex h-[40px] items-center border-none hover:bg-red-400/20 rounded-lg group"
+      className="mt-1 flex min-h-[34px] w-full items-center rounded-[12px] border border-transparent pl-7 text-theme-text-secondary transition-colors duration-150 hover:bg-red-500/10 hover:text-red-300"
     >
-      <div className="flex w-full gap-x-2 items-center pl-4">
-        <div className="bg-transparent p-2 rounded-lg h-[24px] w-[24px] flex items-center justify-center">
-          <Trash
-            weight="bold"
-            size={14}
-            className="shrink-0 text-white light:text-red-500/50 group-hover:text-red-400"
-          />
+      <div className="flex w-full items-center gap-x-2 px-3 py-[7px]">
+        <div className="flex h-[24px] w-[24px] items-center justify-center rounded-lg bg-transparent">
+          <Trash weight="bold" size={14} className="shrink-0" />
         </div>
-        <p className="text-white light:text-theme-text-secondary text-left text-sm group-hover:text-red-400">
-          Delete Selected
-        </p>
+        <p className="text-left text-sm">Delete Selected</p>
       </div>
     </button>
   );

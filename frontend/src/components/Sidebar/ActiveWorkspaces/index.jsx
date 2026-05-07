@@ -8,25 +8,28 @@ import ManageWorkspace, {
 import paths from "@/utils/paths";
 import { Link, useParams, useNavigate, useMatch } from "react-router-dom";
 import {
+  CaretRight,
   CircleNotch,
-  DotsSixVertical,
-  DotsThree,
+  DotsThreeVertical,
   GearSix,
   Plus,
   UploadSimple,
 } from "@phosphor-icons/react";
 import useUser from "@/hooks/useUser";
 import ThreadContainer from "./ThreadContainer";
-import { DragDropContext, Droppable, Draggable } from "react-beautiful-dnd";
-import showToast from "@/utils/toast";
 import { LAST_VISITED_WORKSPACE } from "@/utils/constants";
 import { safeJsonParse } from "@/utils/request";
+import showToast from "@/utils/toast";
+
+const EXPANDED_WORKSPACES_STORAGE_KEY =
+  "anythingllm-sidebar-expanded-workspaces";
 
 export default function ActiveWorkspaces() {
   const navigate = useNavigate();
   const { slug } = useParams();
   const [loading, setLoading] = useState(true);
   const [workspaces, setWorkspaces] = useState([]);
+  const [expandedWorkspaces, setExpandedWorkspaces] = useState({});
   const [selectedWs, setSelectedWs] = useState(null);
   const [createdThreadsByWorkspace, setCreatedThreadsByWorkspace] = useState(
     {}
@@ -44,43 +47,23 @@ export default function ActiveWorkspaces() {
     getWorkspaces();
   }, []);
 
-  if (loading) {
-    return (
-      <Skeleton.default
-        height={40}
-        width="100%"
-        count={5}
-        baseColor="var(--theme-sidebar-item-default)"
-        highlightColor="var(--theme-sidebar-item-hover)"
-        enableAnimation={true}
-        className="my-1"
-      />
-    );
-  }
+  useEffect(() => {
+    if (workspaces.length === 0) return;
 
-  /**
-   * Reorders workspaces in the UI via localstorage on client side.
-   * @param {number} startIndex - the index of the workspace to move
-   * @param {number} endIndex - the index to move the workspace to
-   */
-  function reorderWorkspaces(startIndex, endIndex) {
-    const reorderedWorkspaces = Array.from(workspaces);
-    const [removed] = reorderedWorkspaces.splice(startIndex, 1);
-    reorderedWorkspaces.splice(endIndex, 0, removed);
-    setWorkspaces(reorderedWorkspaces);
-    const success = Workspace.storeWorkspaceOrder(
-      reorderedWorkspaces.map((w) => w.id)
+    const storedExpanded = safeJsonParse(
+      localStorage.getItem(EXPANDED_WORKSPACES_STORAGE_KEY),
+      {}
     );
-    if (!success) {
-      showToast("Failed to reorder workspaces", "error");
-      Workspace.all().then((workspaces) => setWorkspaces(workspaces));
-    }
-  }
+    const nextExpandedState = workspaces.reduce((acc, workspace) => {
+      acc[workspace.slug] =
+        typeof storedExpanded?.[workspace.slug] === "boolean"
+          ? storedExpanded[workspace.slug]
+          : true;
+      return acc;
+    }, {});
 
-  const onDragEnd = (result) => {
-    if (!result.destination) return;
-    reorderWorkspaces(result.source.index, result.destination.index);
-  };
+    setExpandedWorkspaces(nextExpandedState);
+  }, [workspaces]);
 
   // When on the home page, resolve which workspace should be virtually active
   const virtualActiveSlug = (() => {
@@ -97,126 +80,148 @@ export default function ActiveWorkspaces() {
   })();
 
   const canManageWorkspace = user?.role !== "default";
+  const activeWorkspaceSlug = slug || virtualActiveSlug;
+
+  useEffect(() => {
+    if (!activeWorkspaceSlug) return;
+    setExpandedWorkspaces((prev) => {
+      if (prev[activeWorkspaceSlug] !== false) return prev;
+      return { ...prev, [activeWorkspaceSlug]: true };
+    });
+  }, [activeWorkspaceSlug]);
+
+  useEffect(() => {
+    if (Object.keys(expandedWorkspaces).length === 0) return;
+    localStorage.setItem(
+      EXPANDED_WORKSPACES_STORAGE_KEY,
+      JSON.stringify(expandedWorkspaces)
+    );
+  }, [expandedWorkspaces]);
+
+  function toggleWorkspaceExpanded(workspaceSlug) {
+    setExpandedWorkspaces((prev) => ({
+      ...prev,
+      [workspaceSlug]: !(prev[workspaceSlug] ?? true),
+    }));
+  }
+
+  if (loading) {
+    return (
+      <Skeleton.default
+        height={40}
+        width="100%"
+        count={5}
+        baseColor="var(--theme-sidebar-item-default)"
+        highlightColor="var(--theme-sidebar-item-hover)"
+        enableAnimation={true}
+        className="my-1"
+      />
+    );
+  }
 
   return (
-    <DragDropContext onDragEnd={onDragEnd}>
-      <Droppable droppableId="workspaces">
-        {(provided) => (
+    <div
+      role="list"
+      aria-label="Workspaces"
+      className="flex flex-col gap-y-1.5"
+    >
+      {workspaces.map((workspace) => {
+        const isVirtuallyActive = workspace.slug === virtualActiveSlug;
+        const isActive = workspace.slug === slug || isVirtuallyActive;
+        const isExpanded = expandedWorkspaces[workspace.slug] ?? true;
+
+        return (
           <div
-            role="list"
-            aria-label="Workspaces"
-            className="flex flex-col gap-y-2"
-            ref={provided.innerRef}
-            {...provided.droppableProps}
+            key={workspace.id}
+            className="flex flex-col w-full group"
+            role="listitem"
           >
-            {workspaces.map((workspace, index) => {
-              const isVirtuallyActive = workspace.slug === virtualActiveSlug;
-              const isActive = workspace.slug === slug || isVirtuallyActive;
-              return (
-                <Draggable
-                  key={workspace.id}
-                  draggableId={workspace.id.toString()}
-                  index={index}
+            <div
+              className={`
+                flex w-full items-center gap-x-1 rounded-[12px] border px-1.5 py-[5px] transition-colors duration-200
+                ${
+                  isActive
+                    ? "border-transparent bg-transparent"
+                    : "border-transparent hover:border-theme-sidebar-border hover:bg-theme-sidebar-item-hover"
+                }
+              `}
+            >
+              <button
+                type="button"
+                onClick={() => toggleWorkspaceExpanded(workspace.slug)}
+                className="mr-0.5 flex h-7 w-4 shrink-0 items-center justify-center text-theme-text-secondary transition-colors duration-150 hover:text-theme-text-primary"
+                aria-label={`${isExpanded ? "Collapse" : "Expand"} ${workspace.name}`}
+                aria-expanded={isExpanded}
+              >
+                <CaretRight
+                  size={16}
+                  weight="bold"
+                  className={`transition-transform duration-200 ${
+                    isExpanded ? "rotate-90" : ""
+                  }`}
+                />
+              </button>
+              <Link
+                to={paths.workspace.chat(workspace.slug)}
+                aria-current={isActive ? "page" : ""}
+                className="flex min-w-0 flex-1 items-center"
+              >
+                <div
+                  data-tooltip-id="workspace-name"
+                  data-tooltip-content={workspace.name}
+                  className="flex min-w-0 flex-grow items-center overflow-hidden"
                 >
-                  {(provided, snapshot) => (
-                    <div
-                      ref={provided.innerRef}
-                      {...provided.draggableProps}
-                      className={`flex flex-col w-full group ${
-                        snapshot.isDragging ? "opacity-50" : ""
-                      }`}
-                      role="listitem"
+                  <div className="min-w-0 flex-1 overflow-hidden">
+                    <p
+                      className={`
+                        w-full truncate whitespace-nowrap overflow-hidden text-[15px] leading-5 tracking-[-0.01em] text-theme-text-primary
+                        ${isActive ? "font-bold" : "font-medium"}
+                      `}
                     >
-                      <div
-                        className={`
-                          transition-all duration-[200ms]
-                          flex w-full items-center gap-x-2 py-[6px] pl-[4px] pr-[6px] rounded-[8px] text-white
-                          bg-theme-sidebar-item-default
-                          ${isActive ? "light:bg-blue-200 font-bold" : "hover:bg-theme-sidebar-subitem-hover light:hover:bg-slate-300"}
-                        `}
-                      >
-                        <Link
-                          to={paths.workspace.chat(workspace.slug)}
-                          aria-current={isActive ? "page" : ""}
-                          className="flex min-w-0 flex-1 items-center"
-                        >
-                          <div className="flex flex-row justify-between w-full items-center gap-x-2">
-                            <div
-                              {...provided.dragHandleProps}
-                              className="cursor-grab shrink-0 mr-[3px]"
-                            >
-                              <DotsSixVertical
-                                size={20}
-                                className={`${isActive ? "text-white light:text-blue-800" : ""}`}
-                                weight="bold"
-                              />
-                            </div>
-                            <div
-                              data-tooltip-id="workspace-name"
-                              data-tooltip-content={workspace.name}
-                              className="flex min-w-0 items-center space-x-2 overflow-hidden flex-grow"
-                            >
-                              <div className="min-w-0 flex-1 overflow-hidden">
-                                <p
-                                  className={`
-                                  text-[14px] leading-loose whitespace-nowrap overflow-hidden
-                                  ${isActive ? "font-bold text-white light:text-blue-900" : "font-medium "} truncate
-                                  w-full
-                                `}
-                                >
-                                  {workspace.name}
-                                </p>
-                              </div>
-                            </div>
-                          </div>
-                        </Link>
-                        <WorkspaceHeaderActions
-                          workspace={workspace}
-                          isActive={isActive}
-                          canManageWorkspace={canManageWorkspace}
-                          onOpenUpload={() => {
-                            setSelectedWs(workspace);
-                            showModal();
-                          }}
-                          onOpenSettings={() =>
-                            navigate(
-                              paths.workspace.settings.generalAppearance(
-                                workspace.slug
-                              )
-                            )
-                          }
-                          onThreadCreated={(thread) =>
-                            setCreatedThreadsByWorkspace((prev) => ({
-                              ...prev,
-                              [workspace.slug]: thread,
-                            }))
-                          }
-                        />
-                      </div>
-                      <ThreadContainer
-                        workspace={workspace}
-                        isWorkspaceActive={isActive}
-                        isVirtualThread={isVirtuallyActive}
-                        createdThread={
-                          createdThreadsByWorkspace[workspace.slug]
-                        }
-                      />
-                    </div>
-                  )}
-                </Draggable>
-              );
-            })}
-            {provided.placeholder}
-            {showing && (
-              <ManageWorkspace
-                hideModal={hideModal}
-                providedSlug={selectedWs ? selectedWs.slug : null}
+                      {workspace.name}
+                    </p>
+                  </div>
+                </div>
+              </Link>
+              <WorkspaceHeaderActions
+                workspace={workspace}
+                isActive={isActive}
+                canManageWorkspace={canManageWorkspace}
+                onOpenUpload={() => {
+                  setSelectedWs(workspace);
+                  showModal();
+                }}
+                onOpenSettings={() =>
+                  navigate(
+                    paths.workspace.settings.generalAppearance(workspace.slug)
+                  )
+                }
+                onThreadCreated={(thread) =>
+                  setCreatedThreadsByWorkspace((prev) => ({
+                    ...prev,
+                    [workspace.slug]: thread,
+                  }))
+                }
+              />
+            </div>
+            {isExpanded && (
+              <ThreadContainer
+                workspace={workspace}
+                isWorkspaceActive={isActive}
+                isVirtualThread={isVirtuallyActive}
+                createdThread={createdThreadsByWorkspace[workspace.slug]}
               />
             )}
           </div>
-        )}
-      </Droppable>
-    </DragDropContext>
+        );
+      })}
+      {showing && (
+        <ManageWorkspace
+          hideModal={hideModal}
+          providedSlug={selectedWs ? selectedWs.slug : null}
+        />
+      )}
+    </div>
   );
 }
 
@@ -278,60 +283,56 @@ function WorkspaceHeaderActions({
     setIsCreatingThread(false);
   };
 
-  const buttonHoverClass = isActive
-    ? "hover:bg-zinc-500 light:hover:bg-sky-800/30"
-    : "hover:bg-zinc-500 light:hover:bg-slate-400";
+  const buttonHoverClass = "hover:bg-theme-sidebar-subitem-hover";
   const iconClass = isActive
-    ? "text-zinc-400 hover:text-white light:text-blue-700"
-    : "text-zinc-400 hover:text-white light:text-slate-600";
-  const actionVisibilityClass = isActive
-    ? "opacity-100"
-    : "opacity-0 group-hover:opacity-100";
+    ? "text-theme-text-primary"
+    : "text-theme-text-secondary hover:text-theme-text-primary";
 
   return (
-    <div
-      className={`relative flex shrink-0 items-center gap-x-[2px] transition-opacity duration-200 ${actionVisibilityClass}`}
-    >
+    <div className="relative flex shrink-0 items-center gap-x-0.5">
       <button
+        ref={triggerRef}
         type="button"
-        onClick={handleCreateThread}
-        className={`border-none rounded-md flex items-center justify-center p-[2px] ${buttonHoverClass}`}
-        aria-label="New thread"
-        disabled={isCreatingThread}
+        onClick={() => setShowMenu((prev) => !prev)}
+        className={`border-none flex h-7 w-7 items-center justify-center rounded-[9px] transition-colors duration-150 ${buttonHoverClass}`}
+        aria-label="Workspace actions"
       >
-        {isCreatingThread ? (
-          <CircleNotch
-            size={18}
-            weight="bold"
-            className={`animate-spin ${iconClass}`}
-          />
-        ) : (
-          <Plus size={18} weight="bold" className={iconClass} />
-        )}
+        <DotsThreeVertical size={18} weight="bold" className={iconClass} />
       </button>
-      {canManageWorkspace && (
-        <>
+      {showMenu && (
+        <div
+          ref={menuRef}
+          className="absolute right-0 top-[calc(100%+6px)] z-[20] min-w-[190px] rounded-[14px] border border-theme-sidebar-border bg-theme-bg-container p-1 shadow-lg"
+        >
           <button
-            ref={triggerRef}
             type="button"
-            onClick={() => setShowMenu((prev) => !prev)}
-            className={`border-none rounded-md flex items-center justify-center p-[2px] ${buttonHoverClass}`}
-            aria-label="Workspace actions"
+            onClick={() => {
+              setShowMenu(false);
+              handleCreateThread();
+            }}
+            className="flex w-full items-center gap-x-2 rounded-[10px] p-2 text-left text-theme-text-primary transition-colors duration-150 hover:bg-theme-sidebar-subitem-hover"
+            disabled={isCreatingThread}
           >
-            <DotsThree size={20} weight="bold" className={iconClass} />
+            {isCreatingThread ? (
+              <CircleNotch
+                size={18}
+                weight="bold"
+                className="animate-spin text-theme-text-primary"
+              />
+            ) : (
+              <Plus size={18} weight="bold" />
+            )}
+            <p className="text-sm">New Thread</p>
           </button>
-          {showMenu && (
-            <div
-              ref={menuRef}
-              className="absolute right-0 top-[calc(100%+6px)] z-[20] min-w-[190px] rounded-lg border border-theme-sidebar-border bg-zinc-900 p-1 shadow-lg light:bg-theme-bg-sidebar"
-            >
+          {canManageWorkspace && (
+            <>
               <button
                 type="button"
                 onClick={() => {
                   setShowMenu(false);
                   onOpenUpload?.();
                 }}
-                className="flex w-full items-center gap-x-2 rounded-md p-2 text-left text-slate-300 hover:bg-slate-500/20 light:text-theme-text-primary"
+                className="flex w-full items-center gap-x-2 rounded-[10px] p-2 text-left text-theme-text-primary transition-colors duration-150 hover:bg-theme-sidebar-subitem-hover"
               >
                 <UploadSimple size={18} />
                 <p className="text-sm">Upload documents</p>
@@ -342,14 +343,14 @@ function WorkspaceHeaderActions({
                   setShowMenu(false);
                   onOpenSettings?.();
                 }}
-                className="flex w-full items-center gap-x-2 rounded-md p-2 text-left text-slate-300 hover:bg-slate-500/20 light:text-theme-text-primary"
+                className="flex w-full items-center gap-x-2 rounded-[10px] p-2 text-left text-theme-text-primary transition-colors duration-150 hover:bg-theme-sidebar-subitem-hover"
               >
                 <GearSix size={18} />
                 <p className="text-sm">Workspace settings</p>
               </button>
-            </div>
+            </>
           )}
-        </>
+        </div>
       )}
     </div>
   );
