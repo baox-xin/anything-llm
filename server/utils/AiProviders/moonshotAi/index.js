@@ -7,6 +7,10 @@ const {
   formatChatHistory,
 } = require("../../helpers/chat/responses");
 const { MODEL_MAP } = require("../modelMap");
+const {
+  DEFAULT_MOONSHOT_AI_MODEL,
+  getMoonshotAiBasePath,
+} = require("./config");
 
 class MoonshotAiLLM {
   constructor(embedder = null, modelPreference = null) {
@@ -16,13 +20,13 @@ class MoonshotAiLLM {
     const { OpenAI: OpenAIApi } = require("openai");
 
     this.openai = new OpenAIApi({
-      baseURL: "https://api.moonshot.ai/v1",
+      baseURL: getMoonshotAiBasePath(),
       apiKey: process.env.MOONSHOT_AI_API_KEY,
     });
     this.model =
       modelPreference ||
       process.env.MOONSHOT_AI_MODEL_PREF ||
-      "moonshot-v1-32k";
+      DEFAULT_MOONSHOT_AI_MODEL;
     this.limits = {
       history: this.promptWindowLimit() * 0.15,
       system: this.promptWindowLimit() * 0.15,
@@ -79,7 +83,7 @@ class MoonshotAiLLM {
   }
 
   promptWindowLimit() {
-    return MODEL_MAP.get("moonshot", this.model) ?? 8_192;
+    return MODEL_MAP.get("moonshot", this.model) ?? 256_000;
   }
 
   constructPrompt({

@@ -85,23 +85,35 @@ function formatMessagesForTools(messages, options = {}) {
       if (message.originalFunctionCall?.id) {
         const prevMsg = formattedMessages[formattedMessages.length - 1];
         if (!prevMsg || prevMsg.role !== "assistant" || !prevMsg.tool_calls) {
+          const assistantToolCall = {
+            id: message.originalFunctionCall.id,
+            type: "function",
+            function: {
+              name: message.originalFunctionCall.name,
+              arguments:
+                typeof message.originalFunctionCall.arguments === "string"
+                  ? message.originalFunctionCall.arguments
+                  : JSON.stringify(message.originalFunctionCall.arguments),
+            },
+          };
+          if (message.originalFunctionCall.extra_content) {
+            assistantToolCall.extra_content =
+              message.originalFunctionCall.extra_content;
+          }
           formattedMessages.push({
             role: "assistant",
             content: null,
-            ...(injectReasoningContent ? { reasoning_content: "" } : {}),
-            tool_calls: [
-              {
-                id: message.originalFunctionCall.id,
-                type: "function",
-                function: {
-                  name: message.originalFunctionCall.name,
-                  arguments:
-                    typeof message.originalFunctionCall.arguments === "string"
-                      ? message.originalFunctionCall.arguments
-                      : JSON.stringify(message.originalFunctionCall.arguments),
-                },
-              },
-            ],
+            ...(message.originalFunctionCall.extra_content?.moonshot
+              ?.reasoning_content
+              ? {
+                  reasoning_content:
+                    message.originalFunctionCall.extra_content.moonshot
+                      .reasoning_content,
+                }
+              : injectReasoningContent
+                ? { reasoning_content: "" }
+                : {}),
+            tool_calls: [assistantToolCall],
           });
         }
         formattedMessages.push({
@@ -164,7 +176,7 @@ function formatMessagesForTools(messages, options = {}) {
  * @param {Array} messages - Raw aibitat message history
  * @param {Array} functions - Aibitat function definitions
  * @param {function|null} eventHandler - Stream event handler
- * @param {{injectReasoningContent?: boolean, provider?: object}} options - Provider-specific options
+ * @param {{injectReasoningContent?: boolean, provider?: object, requestOptions?: object, extractExtraContent?: function}} options - Provider-specific options
  *   - provider: If passed, automatically handles usage tracking via provider.resetUsage()/recordUsage()
  * @returns {Promise<{textResponse: string, functionCall: object|null, uuid: string, usage: object|null}>}
  */
@@ -176,7 +188,12 @@ async function tooledStream(
   eventHandler = null,
   options = {}
 ) {
-  const { provider, ...formatOptions } = options;
+  const {
+    provider,
+    requestOptions = {},
+    extractExtraContent = null,
+    ...formatOptions
+  } = options;
 
   // Auto-reset usage if provider is passed
   if (provider?.resetUsage) {
@@ -195,6 +212,7 @@ async function tooledStream(
     stream_options: { include_usage: true },
     messages: formattedMessages,
     ...(tools.length > 0 ? { tools } : {}),
+    ...requestOptions,
   });
 
   const result = {
@@ -204,11 +222,16 @@ async function tooledStream(
 
   const toolCallsByIndex = {};
   let usage = null;
+  let latestExtraContent = null;
 
   for await (const chunk of stream) {
     // Capture usage from final chunk (some providers send usage after finish_reason)
     if (chunk?.usage) {
       usage = chunk.usage;
+    }
+    if (typeof extractExtraContent === "function") {
+      const extracted = extractExtraContent({ chunk });
+      if (extracted) latestExtraContent = extracted;
     }
 
     if (!chunk?.choices?.[0]) continue;
@@ -234,6 +257,7 @@ async function tooledStream(
             id: toolCall.id || `call_${v4()}`,
             name: toolCall.function?.name || "",
             arguments: toolCall.function?.arguments || "",
+            extra_content: latestExtraContent,
           };
         } else {
           // Update existing entry with streamed data
@@ -245,6 +269,9 @@ async function tooledStream(
           }
           if (toolCall.function?.arguments) {
             toolCallsByIndex[idx].arguments += toolCall.function.arguments;
+          }
+          if (latestExtraContent) {
+            toolCallsByIndex[idx].extra_content = latestExtraContent;
           }
         }
 
@@ -273,6 +300,9 @@ async function tooledStream(
       id: firstToolCall.id,
       name: firstToolCall.name,
       arguments: safeJsonParse(firstToolCall.arguments, {}),
+      ...(firstToolCall.extra_content
+        ? { extra_content: firstToolCall.extra_content }
+        : {}),
     };
   }
 
@@ -293,7 +323,7 @@ async function tooledStream(
  * @param {Array} messages - Raw aibitat message history
  * @param {Array} functions - Aibitat function definitions
  * @param {function} getCostFn - Provider's getCost function
- * @param {{injectReasoningContent?: boolean, provider?: object}} options - Provider-specific options
+ * @param {{injectReasoningContent?: boolean, provider?: object, requestOptions?: object, extractExtraContent?: function}} options - Provider-specific options
  *   - provider: If passed, automatically handles usage tracking via provider.resetUsage()/recordUsage()
  * @returns {Promise<{textResponse: string|null, functionCall: object|null, cost: number, usage: object|null}>}
  */
@@ -305,7 +335,12 @@ async function tooledComplete(
   getCostFn = () => 0,
   options = {}
 ) {
-  const { provider, ...formatOptions } = options;
+  const {
+    provider,
+    requestOptions = {},
+    extractExtraContent = null,
+    ...formatOptions
+  } = options;
 
   // Auto-reset usage if provider is passed
   if (provider?.resetUsage) {
@@ -322,9 +357,14 @@ async function tooledComplete(
     stream: false,
     messages: formattedMessages,
     ...(tools.length > 0 ? { tools } : {}),
+    ...requestOptions,
   });
 
   const completion = response.choices[0].message;
+  const extraContent =
+    typeof extractExtraContent === "function"
+      ? extractExtraContent({ completion })
+      : null;
   const cost = getCostFn(response.usage);
   const usage = response.usage || null;
 
@@ -350,6 +390,7 @@ async function tooledComplete(
             id: toolCall.id,
             name: toolCall.function.name,
             arguments: toolCall.function.arguments,
+            ...(extraContent ? { extra_content: extraContent } : {}),
           },
         },
         cost,
@@ -363,6 +404,7 @@ async function tooledComplete(
         id: toolCall.id,
         name: toolCall.function.name,
         arguments: functionArgs,
+        ...(extraContent ? { extra_content: extraContent } : {}),
       },
       cost,
       usage,

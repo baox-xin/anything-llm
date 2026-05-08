@@ -1,5 +1,5 @@
 # Milestone [venus]
 
-- [ ] Replace `jsonwebtoken` with `jose`
-- [ ] Refactor `frontend` sidebar
-- [ ] Add chinese kimi code provider
+- [X] Replace `jsonwebtoken` with `jose`
+- [X] Refactor `frontend` sidebar
+- [X] Add chinese kimi code provider

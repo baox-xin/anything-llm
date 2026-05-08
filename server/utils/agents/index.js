@@ -334,7 +334,7 @@ class AgentHandler {
       case "litellm":
         return process.env.LITE_LLM_MODEL_PREF ?? null;
       case "moonshotai":
-        return process.env.MOONSHOT_AI_MODEL_PREF ?? "moonshot-v1-32k";
+        return process.env.MOONSHOT_AI_MODEL_PREF ?? "kimi-k2.6";
       case "apipie":
         return process.env.APIPIE_LLM_MODEL_PREF ?? null;
       case "xai":

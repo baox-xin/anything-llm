@@ -729,6 +729,10 @@ const KEY_MAPPING = {
     envKey: "MOONSHOT_AI_API_KEY",
     checks: [isNotEmpty],
   },
+  MoonshotAiBasePath: {
+    envKey: "MOONSHOT_AI_BASE_PATH",
+    checks: [isNotEmpty],
+  },
   MoonshotAiModelPref: {
     envKey: "MOONSHOT_AI_MODEL_PREF",
     checks: [isNotEmpty],

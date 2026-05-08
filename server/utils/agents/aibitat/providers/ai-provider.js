@@ -29,6 +29,9 @@ const {
   createBedrockChatClient,
 } = require("../../../AiProviders/bedrock/utils");
 const { OllamaAILLM } = require("../../../AiProviders/ollama");
+const {
+  getMoonshotAiBasePath,
+} = require("../../../AiProviders/moonshotAi/config");
 
 const DEFAULT_WORKSPACE_PROMPT =
   "You are a helpful ai assistant who can assist the user and use tools available to help answer the users prompts and questions.";
@@ -278,9 +281,9 @@ class Provider {
       case "moonshotai":
         return new ChatOpenAI({
           configuration: {
-            baseURL: "https://api.moonshot.ai/v1",
+            baseURL: getMoonshotAiBasePath(config?.baseURL),
           },
-          apiKey: process.env.MOONSHOT_AI_API_KEY ?? null,
+          apiKey: process.env.MOONSHOT_AI_API_KEY || null,
           ...config,
         });
       case "cometapi":

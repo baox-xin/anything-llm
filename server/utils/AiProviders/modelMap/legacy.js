@@ -117,6 +117,10 @@ const LEGACY_MODEL_MAP = {
     "deepseek-coder": 128000,
     "deepseek-reasoner": 128000,
   },
+  moonshot: {
+    "kimi-k2.6": 256000,
+    "kimi-k2.5": 256000,
+  },
   xai: {
     "grok-beta": 131072,
   },

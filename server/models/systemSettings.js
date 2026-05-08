@@ -811,8 +811,10 @@ const SystemSettings = {
 
       // Moonshot AI Keys
       MoonshotAiApiKey: !!process.env.MOONSHOT_AI_API_KEY,
+      MoonshotAiBasePath:
+        process.env.MOONSHOT_AI_BASE_PATH || "https://api.moonshot.cn/v1",
       MoonshotAiModelPref:
-        process.env.MOONSHOT_AI_MODEL_PREF || "moonshot-v1-32k",
+        process.env.MOONSHOT_AI_MODEL_PREF || "kimi-k2.6",
 
       // Generic OpenAI Keys
       GenericOpenAiBasePath: process.env.GENERIC_OPEN_AI_BASE_PATH,

@@ -15,6 +15,10 @@ const { fetchCometApiModels } = require("../AiProviders/cometapi");
 const { parseFoundryBasePath } = require("../AiProviders/foundry");
 const { getDockerModels } = require("../AiProviders/dockerModelRunner");
 const { getAllLemonadeModels } = require("../AiProviders/lemonade");
+const {
+  getMoonshotAiBasePath,
+  isRetiredMoonshotModel,
+} = require("../AiProviders/moonshotAi/config");
 
 const SUPPORT_CUSTOM_MODELS = [
   "openai",
@@ -108,7 +112,7 @@ async function getCustomModels(provider = "", apiKey = null, basePath = null) {
     case "dpais":
       return await getDellProAiStudioModels(basePath);
     case "moonshotai":
-      return await getMoonshotAiModels(apiKey);
+      return await getMoonshotAiModels(apiKey, basePath);
     case "foundry":
       return await getFoundryModels(basePath);
     case "cohere":
@@ -764,7 +768,7 @@ function getNativeEmbedderModels() {
   return { models: NativeEmbedder.availableModels(), error: null };
 }
 
-async function getMoonshotAiModels(_apiKey = null) {
+async function getMoonshotAiModels(_apiKey = null, basePath = null) {
   const apiKey =
     _apiKey === true
       ? process.env.MOONSHOT_AI_API_KEY
@@ -772,19 +776,24 @@ async function getMoonshotAiModels(_apiKey = null) {
 
   const { OpenAI: OpenAIApi } = require("openai");
   const openai = new OpenAIApi({
-    baseURL: "https://api.moonshot.ai/v1",
+    baseURL: getMoonshotAiBasePath(basePath),
     apiKey,
   });
   const models = await openai.models
     .list()
-    .then((results) => results.data)
+    .then((results) =>
+      results.data.filter((model) => !isRetiredMoonshotModel(model.id))
+    )
     .catch((e) => {
       console.error(`MoonshotAi:listModels`, e.message);
       return [];
     });
 
   // Api Key was successful so lets save it for future uses
-  if (models.length > 0) process.env.MOONSHOT_AI_API_KEY = apiKey;
+  if (models.length > 0) {
+    process.env.MOONSHOT_AI_API_KEY = apiKey;
+    process.env.MOONSHOT_AI_BASE_PATH = getMoonshotAiBasePath(basePath);
+  }
   return { models, error: null };
 }
 
